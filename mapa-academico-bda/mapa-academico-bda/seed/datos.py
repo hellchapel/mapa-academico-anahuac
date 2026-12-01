@@ -138,27 +138,27 @@ COLUMNA = {CLAVE[n]: c for n, (_, c) in POSICION.items()}
 MATERIAS = [(CLAVE[n], n, cr, s, [CLAVE[p] for p in pres])
             for s, materias in PLAN.items() for n, cr, pres in materias]
 
-# Profesores ficticios: (id, nombre, departamento, [materias que puede impartir])
+# Profesores ficticios: (id, nombre, departamento, correo, [materias que puede impartir])
 _PROFESORES = [
-    ("P01", "Dr. Jorge Sosa", "Matemáticas",
+    ("P01", "Dr. Jorge Sosa", "Matemáticas", "jorge.sosa@ejemplo.edu.mx",
      ["Matemáticas básicas para ingeniería y biotecnología", "Matemáticas para computación",
       "Cálculo diferencial", "Cálculo integral", "Cálculo multivariado", "Ecuaciones diferenciales",
       "Álgebra lineal", "Probabilidad y estadística", "Estadística inferencial", "Métodos numéricos"]),
-    ("P02", "Ing. Carlos Pech", "Desarrollo de software",
+    ("P02", "Ing. Carlos Pech", "Desarrollo de software", "carlos.pech@ejemplo.edu.mx",
      ["Algoritmos y programación", "Lenguajes orientados a objetos", "Estructuras de datos y algoritmos",
       "Ingeniería de software I", "Ingeniería de software II", "Calidad de software",
       "Programación de dispositivos móviles", "Programación para internet", "Inteligencia artificial",
       "Practicum de tecnologías de la información I", "Practicum de tecnologías de la información II"]),
-    ("P03", "Dra. Mariana Ancona", "Datos e infraestructura",
+    ("P03", "Dra. Mariana Ancona", "Datos e infraestructura", "mariana.ancona@ejemplo.edu.mx",
      ["Bases de datos", "Bases de datos avanzadas", "Implementación de sistemas integrados",
       "Procesamiento inteligente de datos", "Inteligencia de negocios", "Redes de computadoras",
       "Redes avanzadas", "Seguridad informática y análisis forense", "Sistemas operativos",
       "Infraestructura y cómputo en la nube"]),
-    ("P04", "Ing. Ricardo Baeza", "Física y electrónica",
+    ("P04", "Ing. Ricardo Baeza", "Física y electrónica", "ricardo.baeza@ejemplo.edu.mx",
      ["Estática", "Dinámica", "Circuitos eléctricos", "Electrónica digital", "Electricidad y magnetismo",
       "Arquitectura de computadoras", "Realidad virtual y aumentada", "Nuevas tecnologías en informática",
       "Informática en la cuarta revolución industrial"]),
-    ("P05", "Dr. Héctor Rosado", "Humanidades y negocios",
+    ("P05", "Dr. Héctor Rosado", "Humanidades y negocios", "hector.rosado@ejemplo.edu.mx",
      ["Ser universitario", "Antropología fundamental", "Persona y trascendencia", "Ética",
       "Humanismo clásico y contemporáneo", "Responsabilidad social y sustentabilidad",
       "Liderazgo y desarrollo personal", "Liderazgo y equipos de alto desempeño",
@@ -168,26 +168,86 @@ _PROFESORES = [
       "Introducción a la empresa", "Contabilidad y costos para ingeniería", "Planeación estratégica",
       "Ingeniería financiera", "Legislación informática"]),
 ]
-PROFESORES = [(i, n, d, [CLAVE[m] for m in ms]) for i, n, d, ms in _PROFESORES]
+PROFESORES = [(i, n, d, c, [CLAVE[m] for m in ms]) for i, n, d, c, ms in _PROFESORES]
 
+# Periodos: (nombre, inicio, fin, inscripciones abiertas). El último es el que
+# se está inscribiendo; los anteriores son historial.
+PERIODOS = [
+    ("Otoño 2023", "2023-08-07", "2023-12-09", False),
+    ("Primavera 2024", "2024-01-08", "2024-05-11", False),
+    ("Otoño 2024", "2024-08-05", "2024-12-07", False),
+    ("Primavera 2025", "2025-01-13", "2025-05-10", False),
+    ("Otoño 2025", "2025-08-04", "2025-12-06", False),
+    ("Primavera 2026", "2026-01-12", "2026-05-09", False),
+    ("Otoño 2026", "2026-08-03", "2026-12-05", False),
+    ("Primavera 2027", "2027-01-11", "2027-05-08", True),
+]
+PERIODO_ACTUAL = PERIODOS[-1][0]
+PERIODO_HISTORIAL = PERIODOS[-2][0]
+_HISTORICOS = [p[0] for p in PERIODOS[:-1]]
 
-def _aprobadas(semestres, excepto=(), calif=9):
-    """Historial de prueba: todas las materias de esos semestres menos las indicadas."""
-    claves = [CLAVE[n] for s in semestres for n, _, _ in PLAN[s] if n not in excepto]
-    return {c: calif - (i % 3) * 0.5 for i, c in enumerate(claves)}
-
-
-# Alumnos ficticios: (matrícula, nombre, correo, {clave: calificación})
-ALUMNOS = [
-    # Terminó 4º semestre pero debe Cálculo multivariado:
+# Alumnos ficticios: (matrícula, nombre, correo, semestres terminados,
+#                     materias que debe, {materia: calificación reprobatoria})
+_ALUMNOS = [
+    # Terminó 4º semestre pero reprobó Cálculo multivariado:
     # Ecuaciones diferenciales y Electricidad y magnetismo le quedan bloqueadas.
-    ("00410001", "Sofía Rivero", "sofia.rivero@ejemplo.edu.mx",
-     _aprobadas([1, 2, 3, 4], excepto=("Cálculo multivariado",))),
+    ("00410001", "Sofía Rivero", "sofia.rivero@ejemplo.edu.mx", 4,
+     ("Cálculo multivariado",), {"Cálculo multivariado": 5.0}),
     # Recién terminó 1er semestre.
-    ("00420002", "Diego Herrera", "diego.herrera@ejemplo.edu.mx", _aprobadas([1])),
+    ("00420002", "Diego Herrera", "diego.herrera@ejemplo.edu.mx", 1, (), {}),
     # Va avanzada, pero debe Ingeniería de software II: se le bloquean los Practicum.
-    ("00390003", "Mariana Pool", "mariana.pool@ejemplo.edu.mx",
-     _aprobadas([1, 2, 3, 4, 5, 6, 7], excepto=("Ingeniería de software II", "Calidad de software"))),
+    ("00390003", "Mariana Pool", "mariana.pool@ejemplo.edu.mx", 7,
+     ("Ingeniería de software II", "Calidad de software"), {"Ingeniería de software II": 4.5}),
+    # Los siguientes van en 4º-6º semestre y todos pueden tomar Bases de datos
+    # avanzadas: sirven para la demostración de concurrencia (grupo con 1 lugar).
+    ("00400004", "Andrés Canché", "andres.canche@ejemplo.edu.mx", 4, (), {}),
+    ("00400005", "Valeria Medina", "valeria.medina@ejemplo.edu.mx", 4, (), {}),
+    ("00400006", "Emilio Novelo", "emilio.novelo@ejemplo.edu.mx", 4, ("Dinámica",), {}),
+    ("00400007", "Regina Cámara", "regina.camara@ejemplo.edu.mx", 4, (), {}),
+    ("00400008", "Luis Ek", "luis.ek@ejemplo.edu.mx", 4, (), {"Estática": 5.5}),
+    ("00390009", "Fernanda Uc", "fernanda.uc@ejemplo.edu.mx", 6, (), {}),
+    ("00390010", "Pablo Castillo", "pablo.castillo@ejemplo.edu.mx", 6, ("Redes avanzadas",), {}),
 ]
 
-PERIODO_HISTORIAL = "Otoño 2026"
+
+def _historial(semestres, excepto, reprobadas):
+    """[(clave, calificación, periodo)] con cada semestre en su periodo real
+    (el último terminado = Otoño 2026)."""
+    filas = []
+    for s in range(1, semestres + 1):
+        periodo = _HISTORICOS[len(_HISTORICOS) - semestres + s - 1]
+        for i, (n, _, _) in enumerate(PLAN[s]):
+            if n in reprobadas:
+                filas.append((CLAVE[n], reprobadas[n], periodo))
+            if n in excepto:
+                continue
+            if n in reprobadas:   # la reprobó y luego la pasó en un periodo posterior
+                continue
+            filas.append((CLAVE[n], 9 - (i % 3) * 0.5 + (s % 2) * 0.5, periodo))
+    # Reprobadas que luego sí acreditó (no están en "excepto"): aprobada en el siguiente periodo
+    for n, cal in reprobadas.items():
+        if n not in excepto:
+            s = POSICION[n][0]
+            periodo = _HISTORICOS[min(len(_HISTORICOS) - semestres + s, len(_HISTORICOS) - 1)]
+            filas.append((CLAVE[n], 7.5, periodo))
+    return filas
+
+
+ALUMNOS = [(m, n, c, _historial(s, ex, rep)) for m, n, c, s, ex, rep in _ALUMNOS]
+
+# Grupos del periodo actual: uno por materia del plan (cupo 30) con el primer
+# profesor que puede impartirla. Además, un grupo de demostración con 1 lugar.
+_HORARIOS = ["Lun/Mié 07:00-08:30", "Lun/Mié 08:30-10:00", "Lun/Mié 10:00-11:30",
+             "Mar/Jue 07:00-08:30", "Mar/Jue 08:30-10:00", "Mar/Jue 11:30-13:00",
+             "Lun/Mié 13:00-14:30", "Mar/Jue 13:00-14:30", "Vie 08:00-11:00"]
+_PROF_DE = {}
+for _pid, _, _, _, _ms in PROFESORES:
+    for _c in _ms:
+        _PROF_DE.setdefault(_c, _pid)
+
+# (materia, número, profesor, horario, salón, cupo)
+GRUPOS = [(clave, 1, _PROF_DE.get(clave), _HORARIOS[i % len(_HORARIOS)],
+           f"{'ABCD'[i % 4]}-{101 + i % 12}", 30)
+          for i, (clave, _, _, _, _) in enumerate(MATERIAS)]
+GRUPO_DEMO = (CLAVE["Bases de datos avanzadas"], 2, "P03", "Vie 11:00-14:00", "LAB-3", 1)
+GRUPOS.append(GRUPO_DEMO)

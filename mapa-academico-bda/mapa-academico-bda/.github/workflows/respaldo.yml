@@ -1,0 +1,73 @@
+# Respaldo remoto diario de las dos bases (PostgreSQL en Neon + Neo4j AuraDB).
+# Corre en una máquina de GitHub: se conecta por internet a cada base, hace la
+# copia, la verifica y la guarda como artifact del repositorio por 7 días.
+#
+# Secrets necesarios (Settings → Secrets and variables → Actions):
+#   PG_HOST, PG_DATABASE, RESPALDO_CLAVE, NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD
+name: Respaldo remoto
+
+on:
+  schedule:
+    - cron: "0 8 * * *"      # todos los días a las 02:00 de Mérida (08:00 UTC)
+  workflow_dispatch:          # botón "Run workflow" y la pestaña Respaldo de la app
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  respaldo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PG_HOST: ${{ secrets.PG_HOST }}
+      PG_DATABASE: ${{ secrets.PG_DATABASE }}
+      PG_SSLMODE: require
+      RESPALDO_USUARIO: respaldo_mapa
+      RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
+      NEO4J_URI: ${{ secrets.NEO4J_URI }}
+      NEO4J_USERNAME: ${{ secrets.NEO4J_USERNAME }}
+      NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+      RESPALDO_DIR: respaldos
+      RESPALDO_RETENER: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias de Python
+        run: pip install -r requirements.txt
+
+      - name: Instalar pg_dump de la misma versión que el servidor
+        run: |
+          MAYOR=$(python -c "import os, psycopg; c = psycopg.connect(host=os.environ['PG_HOST'], dbname=os.environ['PG_DATABASE'], user='respaldo_mapa', password=os.environ['RESPALDO_CLAVE'], sslmode='require', connect_timeout=30); print(c.info.server_version // 10000)")
+          echo "PostgreSQL del servidor: $MAYOR"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-$MAYOR"
+          echo "PG_BIN=/usr/lib/postgresql/$MAYOR/bin" >> "$GITHUB_ENV"
+
+      - name: Respaldar las dos bases
+        run: python -m respaldo.respaldo respaldar
+
+      - name: Verificar el respaldo (SHA-256)
+        run: |
+          CARPETA=$(ls respaldos | grep -E '^[0-9]{8}_[0-9]{6}$' | tail -1)
+          python -m respaldo.respaldo verificar "$CARPETA"
+          echo "### Respaldo $CARPETA" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat "respaldos/$CARPETA/manifiesto.json" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el respaldo en GitHub (7 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-${{ github.run_number }}
+          path: respaldos/
+          retention-days: 7

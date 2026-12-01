@@ -1,0 +1,72 @@
+# Restaura en las dos bases un respaldo hecho por el flujo "Respaldo remoto".
+# Se lanza a mano: Actions → Restaurar respaldo → Run workflow, con el número
+# de ejecución (run id) del respaldo y la palabra RESTAURAR.
+#
+# Secrets necesarios, además de los del respaldo:
+#   PG_ADMIN_USUARIO (neondb_owner), PG_ADMIN_CLAVE
+name: Restaurar respaldo
+
+on:
+  workflow_dispatch:
+    inputs:
+      ejecucion:
+        description: "Run id del respaldo (número largo de la URL de esa ejecución)"
+        required: true
+      confirmar:
+        description: "Escribe RESTAURAR para confirmar que se reemplazan los datos actuales"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  restaurar:
+    if: inputs.confirmar == 'RESTAURAR'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PG_HOST: ${{ secrets.PG_HOST }}
+      PG_DATABASE: ${{ secrets.PG_DATABASE }}
+      PG_SSLMODE: require
+      PG_ADMIN_USUARIO: ${{ secrets.PG_ADMIN_USUARIO }}
+      PG_ADMIN_CLAVE: ${{ secrets.PG_ADMIN_CLAVE }}
+      NEO4J_URI: ${{ secrets.NEO4J_URI }}
+      NEO4J_USERNAME: ${{ secrets.NEO4J_USERNAME }}
+      NEO4J_PASSWORD: ${{ secrets.NEO4J_PASSWORD }}
+      RESPALDO_DIR: descarga
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias de Python
+        run: pip install -r requirements.txt
+
+      - name: Descargar el respaldo
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.ejecucion }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: descarga
+
+      - name: Instalar pg_restore de la misma versión que el servidor
+        run: |
+          MAYOR=$(python -c "import os, psycopg; c = psycopg.connect(host=os.environ['PG_HOST'], dbname=os.environ['PG_DATABASE'], user=os.environ['PG_ADMIN_USUARIO'], password=os.environ['PG_ADMIN_CLAVE'], sslmode='require', connect_timeout=30); print(c.info.server_version // 10000)")
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq "postgresql-client-$MAYOR"
+          echo "PG_BIN=/usr/lib/postgresql/$MAYOR/bin" >> "$GITHUB_ENV"
+
+      - name: Restaurar las dos bases
+        run: |
+          CARPETA=$(find "$PWD/descarga" -name manifiesto.json -printf '%h\n' | sort | tail -1)
+          echo "Restaurando $CARPETA"
+          python -m respaldo.respaldo restaurar "$CARPETA" --si

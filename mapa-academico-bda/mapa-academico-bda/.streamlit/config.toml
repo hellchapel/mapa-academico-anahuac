@@ -17,3 +17,6 @@ headingFont = "Montserrat:https://fonts.googleapis.com/css2?family=Montserrat:wg
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#FFF3E8"
 textColor = "#3B2213"
+
+[client]
+toolbarMode = "viewer"

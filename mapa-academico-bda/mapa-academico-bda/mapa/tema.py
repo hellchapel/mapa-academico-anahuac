@@ -54,10 +54,23 @@ def aviso(texto):
             f'padding:10px 14px;margin:6px 0">{texto}</div>')
 
 
-def insignia_conexion():
+def tarjeta_conexion(info, usuario, rol):
+    """Tarjeta de la barra lateral: a qué servidores está conectada la sesión.
+    Sirve para mostrar en el video que las conexiones son remotas."""
     p = PALETA
-    return (f'<div style="display:inline-flex;align-items:center;gap:8px;background:{p["crema"]};'
-            f'border:1px solid {p["durazno"]};color:{p["cafe"]};border-radius:999px;'
-            f'padding:6px 12px;font-size:.85rem;font-weight:600">'
-            f'<span style="width:8px;height:8px;border-radius:50%;background:{p["naranja"]}"></span>'
-            f'Conectado a Neo4j AuraDB</div>')
+    pg, neo = info["pg"], info["neo4j"]
+    candado = "🔒 SSL" if pg["ssl"] else "sin SSL"
+
+    def fila(titulo, detalle):
+        return (f'<div style="margin-top:8px"><div style="font-weight:600">'
+                f'<span style="display:inline-block;width:8px;height:8px;border-radius:50%;'
+                f'background:{p["naranja"]};margin-right:6px"></span>{escape(titulo)}</div>'
+                f'<div style="color:{p["cafe_suave"]};font-size:.8rem;margin-left:14px">'
+                f'{escape(detalle)}</div></div>')
+
+    return (f'<div style="background:{p["crema"]};border:1px solid {p["durazno"]};color:{p["cafe"]};'
+            f'border-radius:12px;padding:10px 12px;font-size:.85rem">'
+            f'<div>Sesión: <b>{escape(usuario)}</b> · {escape(rol or "sin rol")}</div>'
+            + fila(f"PostgreSQL {pg['version']}", f"{pg['ip']}:{pg['puerto']} · {candado}")
+            + fila(f"Neo4j {neo['version']} {neo['edition']}", f"{neo['direccion']} ({neo['uri']})")
+            + '</div>')
