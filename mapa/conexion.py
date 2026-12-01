@@ -191,9 +191,11 @@ class Sesion:
         pg = self.sql("""
             SELECT split_part(version(), ' ', 2) AS version,
                    %s AS ip,
-                   inet_server_port() AS puerto, current_user AS usuario,
-                   coalesce((SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()), false) AS ssl
+                   inet_server_port() AS puerto, current_user AS usuario
         """, (self.destinos.pg_host,))[0]
+        # Se pregunta del lado de la app: Neon termina el cifrado en su proxy.
+        with self.pool.connection() as c:
+            pg["ssl"] = bool(c.pgconn.ssl_in_use)
         servidor = self.driver.get_server_info()
         try:
             comp = self.leer("CALL dbms.components() YIELD versions, edition "
